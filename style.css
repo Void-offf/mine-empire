@@ -1,0 +1,17 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:14px/1.3 "Courier New",monospace}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;cursor:crosshair}
+button{font:inherit;color:#fff;background:#3b2a1a;border:2px solid #ffd23f;padding:6px 10px;cursor:pointer;transition:transform .1s,background .1s}
+button:hover{background:#6b4a2a;transform:translateY(-1px)}button:disabled{opacity:.4;cursor:default}
+#hud{position:fixed;left:8px;top:8px;background:#000a;border:2px solid #ffd23f;padding:6px 10px;pointer-events:none;min-width:230px}
+.b{height:8px;background:#333;margin:3px 0}.b i{display:block;height:100%}
+#bar{position:fixed;right:8px;top:8px;display:flex;gap:4px}
+#panel{position:fixed;inset:8% 12%;background:#1b1209f2;border:3px solid #ffd23f;padding:14px;overflow:auto;animation:in .15s}
+@keyframes in{from{opacity:0;transform:scale(.96)}}
+#panel .r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #fff2}
+#panel textarea{width:100%;height:60px}
+.sw{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:middle;border:1px solid #000}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;border:2px solid #ffd23f;padding:8px 16px;opacity:0;transition:opacity .3s;pointer-events:none}
+#start{position:fixed;inset:0;background:linear-gradient(#0c0814,#3a2a1c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+#start h1{font-size:64px;margin:0;color:#ffd23f;text-shadow:4px 4px #6b3a10;letter-spacing:6px}
+#start button{width:220px;font-size:20px}
