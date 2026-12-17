@@ -16,3 +16,14 @@ button:hover{background:#6b4a2a;transform:translateY(-1px)}button:disabled{opaci
 #start h1{font-size:64px;margin:0;color:#ffd23f;text-shadow:4px 4px #6b3a10;letter-spacing:6px}
 #start button{width:220px;font-size:20px}
 [hidden]{display:none!important}
+#hotbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px}
+.sl{width:84px;padding:4px;background:linear-gradient(#3b2a1a,#241608);border:2px solid #6b4a2a;text-align:center;position:relative;box-shadow:0 3px 0 #000a;transition:transform .1s}
+.sl.on{border-color:#ffd23f;transform:translateY(-5px);box-shadow:0 0 12px #ffd23f88}
+.sl span{font-size:20px;display:block}.sl em{font-style:normal;font-size:11px}.sl small{position:absolute;left:3px;top:1px;opacity:.6}
+#hud{background:linear-gradient(#000d,#000a);box-shadow:0 4px 0 #0008;text-shadow:1px 1px #000}
+#toast{bottom:90px}#panel{background:linear-gradient(#2a1b0e,#160d05);box-shadow:0 0 0 3px #000,0 10px 40px #000}
+.sl em{white-space:nowrap}.sl{width:96px}
+#start{background:linear-gradient(#000a,#0008)}
+#mainbtns{display:flex;flex-direction:column;gap:8px}
+#sub{background:#000c;border:2px solid #ffd23f;padding:12px;max-width:440px}
+#mm{position:fixed;right:8px;top:48px;width:195px;height:180px;background:#000;image-rendering:pixelated}
