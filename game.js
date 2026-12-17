@@ -9,11 +9,11 @@ O[98]=['Treasure Chest','#c8843a',0,0,0,.5];O[97]=['Ladder','#a8743a',0,0,0,.1];
 const RC=p=>p<15?['Common','#ccc']:p<100?['Uncommon','#6f6']:p<300?['Rare','#6af']:p<1500?['Epic','#c6f']:p<5000?['Legendary','#fa3']:['Mythical','#f66'];
 const PN=['Wooden','Stone','Copper','Iron','Steel','Gold','Diamond','Crystal','Obsidian','Ruby','Emerald','Laser','Plasma','Quantum','Void','Celestial','Dragon','Galactic','Eternal','Infinity'];
 const pPrice=i=>i?Math.round(80*2.15**(i-1)):0,pDmg=i=>5*1.5**i;
-const ACH=[['First Block',g=>g.blocks>=1],['1,000 Blocks Mined',g=>g.blocks>=1e3],['Reach 100 m',g=>g.maxD>=100],['Reach 300 m',g=>g.maxD>=300],['Reach 590 m',g=>g.maxD>=590],['First Diamond',g=>g.disc[11]],['Discover Every Mineral',g=>[...Array(15).keys()].every(i=>g.disc[i+1])],['Own Every Pickaxe',g=>g.pick>=19]];
+const ACH=[['First Block',g=>g.blocks>=1],['1,000 Blocks Mined',g=>g.blocks>=1e3],['Reach 100 m',g=>g.maxD>=100],['Reach 300 m',g=>g.maxD>=300],['Reach 590 m',g=>g.maxD>=590],['First Diamond',g=>g.disc[11]],['Discover Every Mineral',g=>[...Array(15).keys()].every(i=>g.disc[i+1])],['Own Every Pickaxe',g=>g.pick>=19],['Bat Hunter (25 kills)',g=>g.kills>=25],['Drill Operator',g=>g.mach>=1],['Best Friend (own a pet)',g=>g.pets.length>0],['Rich (10,000 coins earned)',g=>g.earned>=1e4]];
 const UPS=[['Mining power (+30%)',120],['Bag capacity (+25)',90],['Lucky drops (+5% double)',200]];
 let vol={m:.5,s:.7};try{Object.assign(vol,JSON.parse(localStorage.getItem('mineempire_settings')))}catch(e){}
-const def=()=>({v:1,seed:Math.random()*1e9|0,coins:0,inv:{},disc:{},pick:0,up:{p:0,b:0,l:0},xp:0,blocks:0,maxD:0,earned:0,time:0,x:W/2*T,y:(SURF-2)*T,hp:100,ach:[],mods:{},mute:false,items:{ladder:5,torch:5},mach:0,prod:0});
-let vis=new Map(),lit=new Map(),warm=new Map(),TL=[],tlm=null,sel=0,blk=0,seen=new Set(),sun=1,ph=0,ptimer=0,evT=60,mev=0,wet=false,shake=0,G=def(),running=false,vx=0,vy=0,ground=false,face=1,tgt=null,mt=0,cd=0,tab='shop',sortBy='r',S=3,VW=0,VH=0,AC=null;
+const def=()=>({v:1,seed:Math.random()*1e9|0,coins:0,inv:{},disc:{},pick:0,up:{p:0,b:0,l:0},xp:0,blocks:0,maxD:0,earned:0,time:0,x:W/2*T,y:(SURF-2)*T,hp:100,ach:[],mods:{},mute:false,items:{ladder:5,torch:5},mach:0,prod:0,pets:[],pet:0,kills:0});
+let vis=new Map(),lit=new Map(),warm=new Map(),TL=[],tlm=null,sel=0,blk=0,seen=new Set(),sun=1,ph=0,ptimer=0,evT=60,mev=0,wet=false,rain=0,pet={x:0,y:0},mets=[],shake=0,G=def(),running=false,vx=0,vy=0,ground=false,face=1,tgt=null,mt=0,cd=0,tab='shop',sortBy='r',S=3,VW=0,VH=0,AC=null;
 const keys={},mouse={x:0,y:0,down:false},cam={x:0,y:0},parts=[],texts=[];
 // ---------- world ----------
 function hash(x,y,s){let h=(x*374761393+y*668265263+s*2147483647)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
@@ -29,8 +29,8 @@ function lava(){for(let tx=Math.floor(G.x/T);tx<=Math.floor((G.x+PW-1)/T);tx++)f
 // ---------- helpers ----------
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'k':Math.floor(n);
 const cap=()=>50+25*G.up.b,total=()=>Object.values(G.inv).reduce((a,c)=>a+c,0);
-const lvl=xp=>Math.floor(Math.sqrt(xp/25))+1,dmg=()=>pDmg(G.pick)*(1+.3*G.up.p);
-const mkt=()=>.85+.3*hash(Math.floor(Date.now()/864e5),1,7);
+const lvl=xp=>Math.floor(Math.sqrt(xp/25))+1,dmg=()=>pDmg(G.pick)*(1+.3*G.up.p)*(G.pet===1?1.25:1);
+const mkt=()=>(G.pet===3?1.15:1)*(.85+.3*hash(Math.floor(Date.now()/864e5),1,7));
 const worth=()=>Math.floor(Object.entries(G.inv).reduce((a,[i,q])=>a+q*O[i][2],0)*mkt());
 const depth=()=>Math.max(0,Math.floor((G.y+PH)/T)-SURF+1),atSurf=()=>G.y/T<SURF+2;
 function toast(s){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(t.h);t.h=setTimeout(()=>t.style.opacity=0,1800)}
@@ -70,7 +70,7 @@ const ZA=['','','','','','#9a8aff','#ffe27a','#ff6a2a','#ffffff','#cdbd8a','#7a5
 function calcVis(){ph=(G.time/240)%1;sun=Math.max(0,Math.min(1,.5+.8*Math.sin(ph*6.2832)));vis.clear();tc.clear();if(tlm!==G.mods){tlm=G.mods;TL=[];for(const k in G.mods)if(G.mods[k]===96)TL.push(+k)}const sx=Math.floor((G.x+5)/T),sy=Math.floor((G.y+7)/T),R=12,q=[[sx,sy]],dd=new Map([[sy*W+sx,0]]);vis.set(sy*W+sx,0);
 for(let i=0;i<q.length;i++){const [x,y]=q[i],d=dd.get(y*W+x);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||nx>=W||ny<0||ny>=H)continue;const k=ny*W+nx;if(vis.has(k))continue;
 if(sol(gid(nx,ny)))vis.set(k,d+1);else if(d<R&&(dx===0||dy===0)){vis.set(k,d+1);dd.set(k,d+1);q.push([nx,ny])}}}
-for(const k of vis.keys())seen.add(k);lit.clear();warm.clear();const lr=Math.max(5,10-depth()/80),fl=.93+.07*Math.sin(performance.now()/90);for(const [k,v] of vis)lit.set(k,Math.max(0,1-v/lr)*fl);
+for(const k of vis.keys())seen.add(k);lit.clear();warm.clear();const lr=Math.max(5,10-depth()/80)+(G.pet===2?3:0),fl=.93+.07*Math.sin(performance.now()/90);for(const [k,v] of vis)lit.set(k,Math.max(0,1-v/lr)*fl);
 for(const k of TL){const tx=k%W,ty=(k-tx)/W;if(Math.abs(tx-sx)>16||Math.abs(ty-sy)>13)continue;const f2=.88+.12*Math.sin(performance.now()/70+k);spread(tx,ty,8,(x,y,d)=>{const L=(1-d/9)*f2,kk=y*W+x;if(L>(lit.get(kk)||0))lit.set(kk,L);if(L>(warm.get(kk)||0))warm.set(kk,L)})}}
 function spread(sx,sy,R,f){const q=[[sx,sy,0]],seen=new Set([sy*W+sx]);for(let i=0;i<q.length;i++){const [x,y,d]=q[i];f(x,y,d);if(d>=R)continue;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||nx>=W||ny<0||ny>=H)continue;const k=ny*W+nx;if(seen.has(k))continue;seen.add(k);if(sol(gid(nx,ny)))f(nx,ny,d+1);else q.push([nx,ny,d+1])}}}
 function treeTile(id,px,py){if(id===94){F('#5a3a1a',px+4,py,8,T);F('#7a5230',px+4,py,2,T);F('#3a2410',px+11,py,1,T);F('rgba(0,0,0,.25)',px+7,py+4,2,1);F('rgba(0,0,0,.25)',px+6,py+11,3,1)}else{F('#1f5a2a',px+2,py+10,12,4);F('#2f7d3a',px+1,py+2,14,11);F('#3fa04a',px+3,py+1,10,5);F('#58c060',px+4,py+3,3,2);F('#58c060',px+10,py+6,2,2)}}
@@ -106,10 +106,10 @@ function buyDrill(){if(G.coins>=dc()){G.coins-=dc();G.mach++;snd(700,.2,'triangl
 function rollOre(){let a=[],tw=0;for(let i=2;i<16;i++)if(O[i][3]<=G.maxD*.7){a.push(i);tw+=O[i][4]}let r=Math.random()*(tw+.3),id=1;for(const i of a){r-=O[i][4];if(r<0){id=i;break}}return id}
 function produce(n){for(let i=0;i<n;i++){if(total()>=cap())return;const id=rollOre();G.inv[id]=(G.inv[id]||0)+1;G.prod++;if(!G.disc[id])G.disc[id]=1}}
 // ---- random events + drills ----
-function step2(dt){step3(dt);if(G.mach){ptimer+=dt*G.mach;if(ptimer>=8){ptimer-=8;produce(1)}}
-evT-=dt;if(mev>0){mev-=dt;if(Math.random()<dt*1.2){const x=Math.floor(G.x/T)+Math.floor(Math.random()*29)-14,k=(SURF-1)*W+x;if(x>=0&&x<W&&get(x,SURF-1)===0){G.mods[k]=92;tc.delete(k);for(let i=0;i<10;i++)parts.push({x:x*T,y:SURF*T-200+i*18,vx:-30,vy:200,g:0,l:.9,c:'#ff9a3a'})}}}
+function step2(dt){step3(dt);stepMets(dt);rainStep(dt);if(G.mach){ptimer+=dt*G.mach;if(ptimer>=8){ptimer-=8;produce(1)}}
+evT-=dt;if(mev>0){mev-=dt;if(Math.random()<dt*1.2){const x=Math.floor(G.x/T)+Math.floor(Math.random()*29)-14;if(x>=0&&x<W){const y0=SURF*T-300,tt=((SURF-1)*T+4-y0)/260;mets.push({x:x*T+8+70*tt,y:y0,vx:-70,vy:260,tx:x})}}}
 if(evT<=0){evT=90+Math.random()*90;const r=Math.random(),px=Math.floor(G.x/T),py=Math.floor(G.y/T),d=depth();
-if(r<.34){mev=20;toast('Meteor shower! Look for meteorites on the surface');snd(120,.8,'sawtooth',.06)}
+if(r<.34){mev=20;toast('Meteor shower! Meteorites are landing on the surface above you');snd(120,.8,'sawtooth',.06)}
 else if(r<.67&&d>15){let id=2;for(let i=2;i<16;i++)if(O[i][3]<=d+30)id=i;for(let n=0;n<40;n++){const x=px+Math.floor(Math.random()*13)-6,y=py+Math.floor(Math.random()*13)-6;if(get(x,y)===1){G.mods[y*W+x]=id;tc.delete(y*W+x)}}toast('A rich '+O[id][0]+' vein formed nearby!');snd(880,.4,'triangle',.08)}
 else if(d>15){let c=0;for(let n=0;n<60&&c<3;n++){const x=px+Math.floor(Math.random()*21)-10,y=py+Math.floor(Math.random()*15)-7;if(get(x,y)===0&&y>SURF+2&&sol(get(x,y+1))){G.mods[y*W+x]=98;tc.delete(y*W+x);c++}}toast('Treasure chests appeared nearby!');snd(700,.4,'triangle',.08)}}}
 // ---- minimap + depth gauge ----
@@ -121,7 +121,7 @@ for(let z=0;z<12;z++){c.fillStyle=ZONES[z][2];c.fillRect(122,z*10,8,10)}c.fillSt
 let beat=0,wg=null;
 function music(){if(!running||G.mute)return;try{const A=AC=AC||new AudioContext();if(A.state==='suspended')A.resume();const d=depth(),z=Z(d),su=d<2,sc=su?[0,2,4,7,9]:[0,3,5,7,10],root=su?196:[110,98,92,87,82,104,116,73,123,87,65,55][z];beat++;
 if(!wg){const b=A.createBuffer(1,A.sampleRate*2,A.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const s=A.createBufferSource();s.buffer=b;s.loop=true;const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=500;wg=A.createGain();wg.gain.value=0;s.connect(f);f.connect(wg);wg.connect(A.destination);s.start()}
-wg.gain.value=(su?.05*(.4+.6*sun):z>=7?.035:0)*vol.s;
+wg.gain.value=(su?(.05*(.4+.6*sun)+(rain>0?.04:0)):z>=7?.035:0)*vol.s;
 const tone=(f,dur,v,ty)=>{const o=A.createOscillator(),g=A.createGain();o.type=ty;o.frequency.value=f;g.gain.value=Math.max(.0002,v*vol.m);o.connect(g);g.connect(A.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,A.currentTime+dur);o.stop(A.currentTime+dur)};
 if(vol.m>0){if(beat%8===1)tone(root/2,3.5,.07,'sine');if(Math.random()<.45)tone(root*2**(sc[Math.random()*5|0]/12)*(Math.random()<.3?2:1),su?1.2:2,su?.04:.03,su?'triangle':'sine')}
 if(!su&&Math.random()<.2)snd(1500+Math.random()*900,.15,'sine',.03)}catch(e){}}
@@ -136,10 +136,19 @@ for(let i=bats.length;i--;){const b=bats[i];b.ph+=dt*14;b.cd-=dt;b.hit=Math.max(
 if(!sol(get(Math.floor((nx+4)/T),Math.floor((ny+3)/T)))){b.x=nx;b.y=ny}
 if(l<9&&b.cd<=0){G.hp-=6+d/60;b.cd=1;vy=-110;snd(90,.15,'sawtooth',.06)}
 if(mouse.down&&Math.hypot(b.x+4-mx,b.y+3-my)<12&&Math.hypot(b.x-G.x,b.y-G.y)<T*5){b.hp-=dmg()*dt*2;b.hit=.1}
-if(b.hp<=0||l>260){if(b.hp<=0){const c=Math.round(4+d/8);G.coins+=c;G.earned+=c;gainXp(5);txt(b.x,b.y,'+'+c+' coins','#ffd23f');for(let k=0;k<8;k++)parts.push({x:b.x+4,y:b.y+3,vx:(Math.random()-.5)*100,vy:(Math.random()-.5)*100,l:.5,c:'#8a4cff'});snd(500,.1,'triangle')}bats.splice(i,1)}}}
+if(b.hp<=0||l>260){if(b.hp<=0){const c=Math.round(4+d/8);G.coins+=c;G.earned+=c;G.kills++;gainXp(5);txt(b.x,b.y,'+'+c+' coins','#ffd23f');for(let k=0;k<8;k++)parts.push({x:b.x+4,y:b.y+3,vx:(Math.random()-.5)*100,vy:(Math.random()-.5)*100,l:.5,c:'#8a4cff'});snd(500,.1,'triangle')}bats.splice(i,1)}}}
 function drawBat(b,cx,cy){const px=Math.floor(b.x-cx),py=Math.floor(b.y-cy),w=Math.sin(b.ph)>0?2:-1,c=b.hit>0?'#fff':'#4a2a6a';F(c,px+2,py+2,4,4);F(c,px-2,py+w+1,4,3);F(c,px+6,py+w+1,4,3);F('#f33',px+3,py+3,1,1);F('#f33',px+5,py+3,1,1);F(c,px+2,py+1,1,1);F(c,px+5,py+1,1,1)}
+const PETS=[0,['Mining Mole','+25% mining damage',500],['Crystal Bat','+3 light radius',1200],['Golden Slime','+15% sell prices',2500]];
+const petHTML=()=>PETS.slice(1).map((p,j)=>{const i=j+1,own=G.pets.includes(i);return`<div class=r><span>${p[0]} — ${p[1]}</span><button ${own?(G.pet===i?'disabled':''):(G.coins<p[2]?'disabled':'')} onclick="buyPet(${i})">${own?(G.pet===i?'Active':'Equip'):fmt(p[2])}</button></div>`}).join('')+(G.pet?`<div class=r><span>Dismiss pet</span><button onclick="G.pet=0;renderP()">Dismiss</button></div>`:'');
+function buyPet(i){if(!G.pets.includes(i)){if(G.coins<PETS[i][2])return;G.coins-=PETS[i][2];G.pets.push(i)}G.pet=i;snd(800,.2,'triangle');renderP()}
+function stepMets(dt){const k=Math.min(1,dt*4);if(!pet.x){pet.x=G.x;pet.y=G.y}pet.x+=(G.x+(face>0?-12:14)-pet.x)*k;pet.y+=(G.y-2+Math.sin(G.time*5)*2-pet.y)*k;
+for(let i=mets.length;i--;){const m=mets[i];m.x+=m.vx*dt;m.y+=m.vy*dt;if(m.y>=(SURF-1)*T+4){const q=(SURF-1)*W+m.tx;if(get(m.tx,SURF-1)===0){G.mods[q]=92;tc.delete(q)}for(let j=0;j<14;j++)parts.push({x:m.tx*T+8,y:SURF*T-4,vx:(Math.random()-.5)*140,vy:-Math.random()*120,l:.7,c:Math.random()<.5?'#ff9a3a':'#ffd36a'});if(Math.abs(m.tx*T-G.x)<250){shake=4;snd(70,.35,'sawtooth',.08)}mets.splice(i,1)}}}
+function rainStep(dt){if(rain>0){rain-=dt;if(rain<=0)toast('The rain stops')}else if(Math.random()<dt/200&&depth()<30){rain=50+Math.random()*40;toast('It starts to rain...')}}
+function drawMets(cx,cy){for(const m of mets){for(let i=9;i>0;i--){ctx.globalAlpha=1-i*.1;F(i<4?'#ffd36a':'#ff6a2a',Math.floor(m.x-m.vx*i*.018-cx),Math.floor(m.y-m.vy*i*.018-cy),3,3)}ctx.globalAlpha=1;F('#fff',Math.floor(m.x-cx)-2,Math.floor(m.y-cy)-2,5,5)}}
+function drawPet(cx,cy,t){if(!G.pet)return;const px=Math.floor(pet.x-cx),py=Math.floor(pet.y-cy),c=['','#8a6a4a','#8a4cff','#ffd23f'][G.pet],f=Math.sin(t*14)>0;F(c,px,py+3,8,5);F('rgba(0,0,0,.25)',px,py+7,8,1);F('#000',px+(face>0?5:2),py+4,1,1);
+if(G.pet===1){F('#f0a0a0',px+(face>0?7:-1),py+5,2,2);F(c,px+1,py+2,2,1)}if(G.pet===2){F(c,px-3,py+(f?1:4),3,2);F(c,px+8,py+(f?1:4),3,2);F('#f33',px+(face>0?5:2),py+4,1,1)}if(G.pet===3){F(c,px+1,py+1,6,3);F('rgba(255,255,255,.55)',px+2,py+2,2,1)}}
 function blob(c,x,y,gem,t,i){if(gem){ctx.globalAlpha=.25+.15*Math.sin(t*4+i+x);F(c,x-1,y-1,7,7);ctx.globalAlpha=1;F(c,x+2,y,1,5);F(c,x+1,y+1,3,3);F(c,x,y+2,5,1);F('rgba(255,255,255,.85)',x+1,y+1,1,1);F('rgba(0,0,0,.35)',x+3,y+3,1,1)}else{F('rgba(0,0,0,.4)',x+1,y+1,3,3);F(c,x,y,3,3);F('rgba(255,255,255,.55)',x,y,1,1)}}
-function tile(id,x,y,px,py,t){const z=Z(y-SURF);
+function tile(id,x,y,px,py,t){const z=Z(y-SURF);if(id===92){const p=.6+.4*Math.sin(t*3+x);F('#2e2222',px,py,T,T);F('#473434',px+1,py+1,T-2,5);F('#1a1010',px+2,py+9,T-4,5);F(`rgba(255,${110+p*80|0},40,${.6+.4*p})`,px+3,py+4,2,7);F(`rgba(255,150,40,${p})`,px+9,py+2,2,9);F('#ffd36a',px+6,py+7,3,2);F('rgba(0,0,0,.3)',px,py+T-2,T,2);return}
 if(id===99){F('#c2300a',px,py,T,T);for(let i=0;i<4;i++)F(`hsl(${25+Math.sin(t*3+i+x)*15},100%,${55+Math.sin(t*4+y+i*2)*10}%)`,px+((hash(x,y,i)*10)|0)+(i&1)*2,py+((hash(x,y,i+4)*10)|0),5,3);if(gid(x,y-1)!==99)F('#ffd36a',px,py,T,2);return}
 F(id===16?'#8a5632':id===17?'#b98b4e':ZONES[z][2],px,py,T,T);if(id===17){F('rgba(0,0,0,.3)',px,py+5,T,1);F('rgba(0,0,0,.3)',px,py+10,T,1);F('rgba(255,255,255,.14)',px,py+6,T,1)}const h=hash(x,y,3);F('rgba(0,0,0,.14)',px,py+7+(h*3|0),T,1);F('rgba(0,0,0,.14)',px+(h*12|0)+2,py,1,7);
 for(let i=0;i<3;i++)F(hash(x,y,i)>.5?'rgba(255,255,255,.1)':'rgba(0,0,0,.18)',px+(hash(x,y,i+9)*12|0),py+(hash(x,y,i+5)*12|0),3,2);
@@ -158,6 +167,7 @@ if(sun<.6)for(let i=0;i<50;i++)F(`rgba(255,255,255,${(.6-sun)*1.5})`,hash(i,1,1)
 {const e=(ph*2)%1,mx=VW*e-8,my=h-24-Math.sin(e*3.1416)*(h-48);if(ph<.5){F('#ffe27a',mx,my,16,16);F('#fff6c0',mx+2,my+2,12,12)}else{F('#e8ecff',mx,my,14,14);F('#b8c0e0',mx+3,my+4,3,3);F('#b8c0e0',mx+8,my+8,2,2)}}
 ctx.globalAlpha=.25+.75*sun;for(let i=0;i<5;i++){const a=((i*150-cx*.15+t*4)%(VW+120)+VW+120)%(VW+120)-60,b=14+(i*9)%40;F('#fff',a,b,32,7);F('#fff',a+6,b-4,18,5);F('#dfeaf5',a,b+5,32,2)}ctx.globalAlpha=1;
 for(let x=0;x<VW;x+=4){const hh=14+Math.sin((x+cx*.3)/22)*6+Math.sin((x+cx*.3)/9)*3;F(mix('#14262a','#5a9a62',sun),x,sky-hh,4,hh)}
+if(rain>0)for(let i=0;i<80;i++){const rx=(hash(i,7,7)*VW-t*40)%VW,ry=(hash(i,8,8)*h+t*320+i*13)%h;F('rgba(170,200,255,.7)',(rx+VW)%VW,ry,1,4)}
 }
 const x0=Math.floor(cx/T),y0=Math.floor(cy/T);
 for(let y=y0;y<=y0+Math.ceil(VH/T)+1;y++)for(let x=x0;x<=x0+Math.ceil(VW/T)+1;x++){if(x<0||x>=W||y<0||y>=H)continue;const v=vis.get(y*W+x);if(v===undefined&&y>SURF+2)continue;const id=gid(x,y);if(id===0&&y<SURF)continue;const px=Math.floor(x*T-cx),py=Math.floor(y*T-cy);
@@ -166,7 +176,7 @@ if(id===93||id===94)treeTile(id,px,py);else if(id===0||(id>=96&&id<99)||id===91|
 const hx=Math.floor((W/2+4)*T-cx),hy=Math.floor(SURF*T-cy);F('rgba(0,0,0,.25)',hx+40,hy,12,3);F('#b06a3a',hx,hy-32,40,32);for(let i=1;i<4;i++)F('rgba(0,0,0,.15)',hx,hy-i*8,40,1);F('#a02a2a',hx-4,hy-41,48,10);F('#d04a4a',hx-4,hy-41,48,2);F('#ffd23f',hx+8,hy-39,24,7);ctx.font='7px monospace';ctx.fillStyle='#000';ctx.fillText('SHOP',hx+10,hy-33);F('#4a2a10',hx+26,hy-20,9,20);F('#9fe0ff',hx+5,hy-24,12,10);F('#fff',hx+10,hy-24,1,10);F('#333',hx-14,hy-24,2,24);F('#ffe27a',hx-16,hy-28,6,5);
 for(const b of bats)drawBat(b,cx,cy);
 for(let i=0;i<Math.min(G.mach,8);i++){const dx=hx+60+i*12,wb=Math.floor(t*6+i)%2;F('#555',dx,hy-10,8,10);F('#999',dx+1,hy-9,2,8);F('#ffd23f',dx+3+wb,hy-4,3,3);F('#333',dx+3,hy,2,3)}
-lightPass(x0,y0,cx,cy);
+lightPass(x0,y0,cx,cy);drawMets(cx,cy);drawPet(cx,cy,t);
 if(tgt){const b=get(tgt.x,tgt.y);if(b>0&&b!==99){const px=tgt.x*T-cx,py=tgt.y*T-cy,f=Math.min(1,tgt.p/(O[b][5]*10));ctx.strokeStyle='#fff';ctx.strokeRect(px+.5,py+.5,T-1,T-1);for(let i=0;i<Math.floor(f*9);i++)F('rgba(0,0,0,.65)',px+(hash(tgt.x,tgt.y,i+70)*13|0),py+(hash(tgt.x,tgt.y,i+80)*13|0),3,1);F('#000',px,py-5,T,4);F('#ffd23f',px+1,py-4,(T-2)*f,2)}}
 const px=Math.floor(G.x-cx),py=Math.floor(G.y-cy),wk=Math.abs(vx)>1&&ground?Math.floor(t*10)%2:0,fr=face>0;
 F('rgba(0,0,0,.4)',px-1,py+PH-1,PW+2,2);F('#2b3a8a',px+1+wk,py+11,3,3);F('#2b3a8a',px+6-wk,py+11,3,3);F('#6b4a2a',fr?px-2:px+8,py+5,3,6);F('#3a6bff',px+1,py+5,8,7);F('#6f93ff',px+1,py+5,8,1);F('#caa04a',px+1,py+9,8,1);F('#f1c27d',px+2,py+2,6,4);F('#000',fr?px+6:px+3,py+3,1,1);F('#ffd23f',px+1,py,8,3);F('#fff7b0',fr?px+8:px,py+1,2,2);
@@ -184,7 +194,7 @@ h+=`<div class=r><span>Sell everything (${total()} items)</span><button onclick=
 if(G.pick<19){const n=G.pick+1;h+=`<div class=r><span>${PN[n]} Pickaxe — dmg ${pDmg(n).toFixed(0)}/s</span><button ${G.coins<pPrice(n)?'disabled':''} onclick="buyPick()">${fmt(pPrice(n))}</button></div>`}else h+='<p>All pickaxes owned!</p>';
 const ks=['p','b','l'];UPS.forEach((u,i)=>{const n=G.up[ks[i]],c=Math.round(u[1]*1.6**n);h+=`<div class=r><span>${u[0]} — level ${n}</span><button ${G.coins<c?'disabled':''} onclick="buyUp(${i})">${fmt(c)}</button></div>`})}}
 if(tab==='craft')h+=craftHTML();
-if(tab==='shop'&&atSurf()){h+=`<div class=r><span>Ladders x10 (have ${G.items.ladder})</span><button ${G.coins<15?'disabled':''} onclick="buyItem('ladder',10,15)">15</button></div><div class=r><span>Torches x10 (have ${G.items.torch})</span><button ${G.coins<25?'disabled':''} onclick="buyItem('torch',10,25)">25</button></div>`+drillHTML()}
+if(tab==='shop'&&atSurf()){h+=`<div class=r><span>Ladders x10 (have ${G.items.ladder})</span><button ${G.coins<15?'disabled':''} onclick="buyItem('ladder',10,15)">15</button></div><div class=r><span>Torches x10 (have ${G.items.torch})</span><button ${G.coins<25?'disabled':''} onclick="buyItem('torch',10,25)">25</button></div>`+drillHTML()+petHTML()}
 if(tab==='bag'){h+=`<div class=r><span>Wood ${G.inv[94]||0} → Planks (x2)</span><button ${G.inv[94]?'':'disabled'} onclick="craft()">Craft</button></div>`;h+=`<div class=r><span>${total()}/${cap()} items</span><span><button onclick="sortBy='r';renderP()">Sort rarity</button> <button onclick="sortBy='q';renderP()">Sort qty</button></span></div>`;
 const e=Object.entries(G.inv).filter(a=>a[1]>0).sort((a,b)=>sortBy==='q'?b[1]-a[1]:O[b[0]][2]-O[a[0]][2]);if(!e.length)h+='<p>Empty. Go mine something!</p>';
 for(const [i,q] of e){const o=O[i],r=RC(o[2]);h+=`<div class=r><span><i class=sw style="background:${o[1]}"></i>${o[0]} x${q} <small style="color:${r[1]}">${r[0]}</small></span><button ${atSurf()?'':'disabled'} onclick="sell(${i})">Sell ${fmt(Math.floor(o[2]*q*mkt()))}</button></div>`}}
