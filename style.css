@@ -27,3 +27,5 @@ button:hover{background:#6b4a2a;transform:translateY(-1px)}button:disabled{opaci
 #mainbtns{display:flex;flex-direction:column;gap:8px}
 #sub{background:#000c;border:2px solid #ffd23f;padding:12px;max-width:440px}
 #mm{position:fixed;right:8px;top:48px;width:195px;height:180px;background:#000;image-rendering:pixelated}
+#hud,#bar,#hotbar,#mm{z-index:5}#panel{z-index:20}#start{z-index:30}#toast{z-index:40}
+@media(max-width:800px){#panel{inset:3% 2%;padding:8px}#mm{width:130px;height:120px}#hud{min-width:0;font-size:12px}}
